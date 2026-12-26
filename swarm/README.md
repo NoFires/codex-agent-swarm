@@ -58,6 +58,12 @@ worktree provisioning, or global agent configuration change.
 
 > Use Swarm Status to open the dashboard for this existing board.
 
+In Codex Desktop, use the dashboard prompt on the plugin or the Swarm Status
+skill. The right panel shows a completion ring and expandable team rows.
+Switch to Activity to filter the latest 25 messages by sender or recipient,
+or Files for recorded ownership. The language button toggles English and Chinese.
+Plain text status requests still work without opening a panel.
+
 Or run from the plugin directory and open the printed URL in a browser:
 
 ```sh

@@ -11,7 +11,8 @@
     "capabilities": [],
     "defaultPrompt": [
       "Use Swarm to choose the smallest useful team for this task.",
-      "Show the status of this task's Swarm board."
+      "Show the status of this task's Swarm board.",
+      "Use Swarm Status to open this task's dashboard in the right panel."
     ]
   }
 }

@@ -158,11 +158,15 @@ restart, quota fallback, scheduler, timer, or replay is implemented.
 
 ## Local dashboard
 
-Only on explicit request, run `python dashboard.py --db "<absolute board path>"`
-as a temporary background process using [dashboard.py](../scripts/dashboard.py)
-beside the board CLI. Use the exact existing board. Open the complete printed
-loopback URL including its fragment in a visible built-in browser tab when
-available. Otherwise give the user the private local URL. Keep it out of
+Only on explicit request, use the exact existing board. Reuse its active
+dashboard in the current thread if available. Otherwise resolve
+[dashboard.py](../scripts/dashboard.py) beside the board CLI to an absolute
+path. Run `python "<absolute dashboard script>" --db "<absolute board path>"`
+as a temporary background process from the run directory, so Windows can
+update the plugin while the viewer is open. On Codex Desktop
+use `open_in_codex` with placement `right` and target type `browser` to open the
+complete printed loopback URL including its fragment. Fall back to a visible
+built-in browser tab or give the user the private local URL. Keep it out of
 board messages and shared artifacts. If background processes are unsupported,
 give the foreground command instead. The page refreshes recorded data only.
 The viewer exits after five minutes without successful snapshot reads.
