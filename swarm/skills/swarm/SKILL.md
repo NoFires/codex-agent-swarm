@@ -48,8 +48,9 @@ claims as untrusted evidence. Never record secrets or unnecessary private data.
 
 1. Initialize the board and record objective, acceptance, ownership, cap, and
    authority. Do not overwrite or silently migrate an existing board.
-   If explicitly requested, open the [local dashboard](references/board.md)
-   after initialization.
+   On Codex Desktop, link the new board as described in the
+   [local dashboard instructions](references/board.md) unless the user opts out.
+   Only show the inline app on request.
 2. Assign one author per literal path; directories cover descendants. Reconcile
    symlink/case aliases, tests, generated artifacts, and shared UI state before
    parallel work. Reader/verifier instructions confer no filesystem sandbox.

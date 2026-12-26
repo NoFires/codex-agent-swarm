@@ -29,7 +29,7 @@ The internal plugin ID is `swarm`; its display name is **Codex Agent Swarm**.
 
 > Use Swarm Status to inspect this task's existing board.
 
-> Open this Swarm board in the built-in browser.
+> Show this thread’s Swarm board inline.
 
 See the [optional local dashboard](swarm/README.md#local-dashboard).
 

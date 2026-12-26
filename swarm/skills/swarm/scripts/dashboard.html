@@ -22,6 +22,7 @@ button:hover, summary:hover { background:var(--soft) }
 button[aria-pressed=true] { background:var(--surface); color:var(--ink); box-shadow:0 1px 3px #0002 }
 nav { background:var(--soft); padding:3px; border-radius:11px; gap:2px; margin:20px 0 14px }
 nav button { flex:1; color:var(--muted); font-weight:550 }
+#boards { width:100%; margin:18px 0 0 }
 select { border:1px solid var(--line); background:var(--surface); max-width:100%; margin-bottom:12px }
 h1 { font-size:19px; line-height:1.3; margin:0 0 6px; letter-spacing:-.4px }
 small, footer, time, .actions { color:var(--muted); font-size:12px; font-weight:400 }
@@ -58,6 +59,7 @@ article time { margin-left:auto }
 <div class="actions"><time id="sync"></time><button id="refresh">↻</button><button id="language"></button></div>
 </header>
 <div id="error" role="alert"></div>
+<select id="boards" hidden></select>
 <div id="overview" class="row">
 <div id="ring"><div id="count">—</div></div>
 <div><h1 id="title">Swarm</h1><small id="summary"></small></div>
@@ -90,7 +92,7 @@ function stamp(value) {
 function state(m) {
   return m.role === 'verifier' && m.state === 'complete' && !m.verification_current ? 'stale' : m.state;
 }
-let board, previous, busy, view = 'team';
+let board, previous, current, pending, serial = 0, view = 'team';
 const expanded = new Set();
 function render() {
   document.documentElement.lang = zh ? 'zh' : 'en';
@@ -103,7 +105,17 @@ function render() {
     '仅显示看板记录 · 页面可见时每 3 秒刷新');
   for (const button of document.querySelectorAll('nav button'))
     button.setAttribute('aria-pressed', button.id === view);
-  if (!board) return;
+  el('boards').ariaLabel = t('Linked boards', '已关联看板');
+  if (!board) {
+    el('title').textContent = t('No board available', '暂无可用看板');
+    el('summary').textContent = t('Start a Swarm run or link an existing board in its thread.',
+      '启动 Swarm 任务，或在原对话中关联已有看板。');
+    el('list').replaceChildren();
+    el('count').textContent = '—';
+    el('ring').style.setProperty('--progress', '0%');
+    el('filter').hidden = true;
+    return;
+  }
   const done = board.members.filter(m => state(m) === 'complete').length;
   const total = board.members.length;
   el('ring').style.setProperty('--progress', (total ? done / total * 100 : 0) + '%');
@@ -159,34 +171,66 @@ function render() {
   }
   if (!list.childElementCount) add(list, 'article', t('No records in this view', '暂无记录'));
 }
-async function refresh() {
-  if (document.hidden || busy) return;
-  busy = true;
-  try {
-    const response = await fetch('/snapshot', {headers: {'X-Swarm': location.hash.slice(1)}});
-    if (!response.ok) throw Error();
-    const data = await response.text();
-    if (previous !== data) {
-      board = JSON.parse(data);
-      render();
-      previous = data;
-    }
-    el('sync').textContent = new Date().toLocaleTimeString();
-    el('error').textContent = '';
-  } catch {
-    el('error').textContent = t('Board unavailable. Data may be stale. Reopen if expired.',
-      '看板连接已断开，数据可能过期。若服务已退出，请重新打开看板。');
-  } finally {
-    busy = false;
-  }
+function post(message) {
+  window.parent.postMessage({jsonrpc:'2.0', ...message}, '*');
 }
+function unavailable() {
+  pending = null;
+  el('error').textContent = t('Refresh failed. Records may be stale.', '刷新失败，记录可能已过期。');
+}
+function update(data) {
+  if (!data || !data.view) return unavailable();
+  el('sync').textContent = new Date().toLocaleTimeString();
+  el('error').textContent = '';
+  const raw = JSON.stringify(data);
+  if (raw === previous) return;
+  if (data.key !== current?.key) {
+    expanded.clear();
+    el('filter').value = '';
+  }
+  current = data;
+  previous = raw;
+  board = data.board;
+  const picker = el('boards');
+  picker.hidden = data.view !== 'global' || !data.choices.length;
+  picker.replaceChildren(...data.choices.map(c => new Option(c.title, c.key, false, c.key === data.key)));
+  render();
+}
+function refresh() {
+  if (!current || pending || document.hidden) return;
+  const global = current.view === 'global';
+  pending = ++serial;
+  const id = pending;
+  post({id, method:'tools/call', params:{
+    name: global ? 'swarm_dashboard' : 'swarm_panel',
+    arguments: global && el('boards').value ? {key:el('boards').value} : {}
+  }});
+  setTimeout(() => { if (pending === id) unavailable(); }, 8000);
+}
+window.addEventListener('message', event => {
+  const msg = event.data;
+  if (event.source !== window.parent || msg?.jsonrpc !== '2.0') return;
+  if (msg.id === 0 && msg.result) {
+    post({method:'ui/notifications/initialized', params:{}});
+  } else if (msg.method === 'ui/notifications/tool-result') {
+    update(msg.params?._meta);
+  } else if (pending && msg.id === pending) {
+    pending = null;
+    update(msg.result?._meta);
+  }
+});
+el('boards').onchange = () => { pending = null; refresh(); };
 for (const button of document.querySelectorAll('nav button'))
   button.onclick = () => { view = button.id; render(); };
 el('language').onclick = () => { zh = !zh; render(); };
 el('filter').onchange = render;
 el('refresh').onclick = refresh;
 render();
-refresh();
+post({id:0, method:'ui/initialize', params:{
+  appInfo:{name:'Swarm',version:'0.2.1'}, appCapabilities:{}, protocolVersion:'2026-01-26'
+}});
+new ResizeObserver(() => post({method:'ui/notifications/size-changed',
+  params:{height:document.body.offsetHeight}})).observe(document.body);
 setInterval(refresh, 3000);
 </script>
 </html>

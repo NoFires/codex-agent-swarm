@@ -158,15 +158,16 @@ restart, quota fallback, scheduler, timer, or replay is implemented.
 
 ## Local dashboard
 
-Only on explicit request, use the exact existing board. Reuse its active
-dashboard in the current thread if available. Otherwise resolve
-[dashboard.py](../scripts/dashboard.py) beside the board CLI to an absolute
-path. Run `python "<absolute dashboard script>" --db "<absolute board path>"`
-as a temporary background process from the run directory, so Windows can
-update the plugin while the viewer is open. On Codex Desktop
-use `open_in_codex` with placement `right` and target type `browser` to open the
-complete printed loopback URL including its fragment. Fall back to a visible
-built-in browser tab or give the user the private local URL. Keep it out of
-board messages and shared artifacts. If background processes are unsupported,
-give the foreground command instead. The page refreshes recorded data only.
-The viewer exits after five minutes without successful snapshot reads.
+For a new Desktop run with CODEX_THREAD_ID available, resolve
+[dashboard.py](../scripts/dashboard.py) beside the board CLI. From the
+coordinator thread run `python "<absolute dashboard script>" --link "<absolute board path>"`
+once after init. This replaces the local pointer for this thread only. Skip
+linking when the user opts out. For an existing board, link only on explicit
+request after resolving the exact path. Never guess the thread ID, scan for
+other boards or link worker boards from a different thread.
+
+The host starts the stdio MCP server. For a visual request call the Swarm
+plugin's `swarm_show` tool without arguments. For a persistent view use
+**+ → Swarm** beside the thread or **Swarm** in the sidebar. If linking,
+thread metadata or the app is unavailable, report the limitation and use
+normal read-only board status. Do not start a web server.
