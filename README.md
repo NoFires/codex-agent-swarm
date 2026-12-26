@@ -29,6 +29,10 @@ The internal plugin ID is `swarm`; its display name is **Codex Agent Swarm**.
 
 > Use Swarm Status to inspect this task's existing board.
 
+> Open this Swarm board in the built-in browser.
+
+See the [optional local dashboard](swarm/README.md#local-dashboard).
+
 Trivial/status-only work uses zero workers. Adaptive model choice is opt-in,
 uses advertised host models, and respects explicit user pins. The local board
 is a record, not a scheduler, permission sandbox, or background monitor.

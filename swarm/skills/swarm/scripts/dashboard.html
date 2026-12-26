@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Swarm board</title>
+<style>
+:root { color-scheme: light dark; --bg:#f5f6f8; --card:white; --line:#dce0e6; --muted:#596471;
+  --accent:#006c5f; --alert:#a43e17; --blue:#395abe }
+@media(prefers-color-scheme:dark) {
+  :root { --bg:#17181b; --card:#222428; --line:#383c43; --muted:#adb5c2;
+    --accent:#6edac5; --alert:#ffa881; --blue:#a9baff }
+}
+* { box-sizing:border-box }
+body { margin:auto; max-width:980px; padding:clamp(14px,4vw,36px);
+  background:var(--bg); font:14px/1.5 system-ui,sans-serif; overflow-wrap:anywhere }
+header, .row { display:flex; align-items:center; gap:10px; justify-content:space-between }
+header { color:var(--accent); font-weight:650 }
+h1 { font-size:23px; line-height:1.25; margin:18px 0 6px }
+h2 { font-size:15px; margin:24px 0 10px }
+small, footer, time { color:var(--muted); font-size:12px; font-weight:400 }
+#agents { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,275px),1fr)); gap:10px }
+article, #feed { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px }
+article { border-top:3px solid var(--tone); --tone:var(--muted) }
+.running { --tone:var(--blue) }
+.complete { --tone:var(--accent) }
+.blocked,.interrupted,.stale { --tone:var(--alert) }
+strong { color:var(--tone); font-size:13px }
+p { margin:6px 0; white-space:pre-wrap }
+code { display:block; margin:8px 0; font-size:12px }
+section+section { margin-top:12px; padding-top:12px; border-top:1px solid var(--line) }
+section p { max-height:12em; overflow:auto }
+footer { margin-top:16px }
+#error { color:var(--alert) }
+</style>
+<header>⬡ &nbsp; SWARM <time id="sync"></time></header>
+<div id="error" role="alert"></div>
+<h1 id="title">Opening board…</h1>
+<div id="summary"></div>
+<small>Recorded board updates only · Native agent activity may differ.</small>
+<h2>Agents</h2>
+<div id="agents"></div>
+<h2>Recent messages <small>· latest 25</small></h2>
+<div id="feed"></div>
+<footer>Read only · Refreshes every 3 seconds while visible</footer>
+<script>
+const byId = id => document.getElementById(id);
+function add(parent, tag, text) {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  parent.append(node);
+  return node;
+}
+function stamp(value) {
+  const date = new Date(value);
+  return isNaN(date) ? value : date.toLocaleString();
+}
+function render(board) {
+  byId('title').textContent = board.title;
+  const done = board.members.filter(m => m.state === 'complete' &&
+    (m.role !== 'verifier' || m.verification_current)).length;
+  byId('summary').textContent = [board.outcome, 'Revision ' + (board.work_revision ?? '—'),
+    done + '/' + board.members.length + ' complete'].join('  ·  ');
+  const agents = byId('agents');
+  agents.textContent = board.members.length ? '' : 'No agents registered yet.';
+  for (const m of board.members) {
+    const card = add(agents, 'article', '');
+    const stale = m.role === 'verifier' && m.state === 'complete' && !m.verification_current;
+    card.className = stale ? 'stale' : m.state;
+    const row = add(card, 'div', '');
+    row.className = 'row';
+    add(row, 'b', m.name);
+    add(row, 'strong', stale ? 'Review needed' : m.state.replaceAll('_', ' '));
+    add(card, 'small', m.role + ' · ' + stamp(m.updated_at));
+    for (const path of m.owns) add(card, 'code', path);
+    if (m.reviewed_revision != null) add(card, 'p', 'Reviewed revision ' + m.reviewed_revision);
+    if (m.evidence) add(card, 'p', m.evidence);
+    if (m.native_observed_at) add(card, 'small', 'Observed ' + m.native_state + ' · ' + stamp(m.native_observed_at));
+  }
+  const feed = byId('feed');
+  feed.textContent = board.messages.length ? '' : 'No messages yet.';
+  for (const m of board.messages) {
+    const item = add(feed, 'section', '');
+    add(item, 'small', '#' + m.seq + ' · ' + stamp(m.at) + ' · ' + m.channel);
+    add(item, 'div', m.author + ' → ' + m.recipient);
+    add(item, 'p', m.text);
+  }
+}
+let previous;
+async function refresh() {
+  if (document.hidden) return;
+  try {
+    const response = await fetch('/snapshot', {headers: {'X-Swarm': location.hash.slice(1)}});
+    if (!response.ok) throw Error();
+    const data = await response.text();
+    if (previous !== data) render(JSON.parse(data));
+    previous = data;
+    byId('sync').textContent = 'Read at ' + new Date().toLocaleTimeString();
+    byId('error').textContent = '';
+  } catch {
+    byId('error').textContent = 'Board unavailable. Displayed data may be stale. Reopen the dashboard if it expired.';
+  }
+}
+async function tick() {
+  await refresh();
+  setTimeout(tick, 3000);
+}
+tick();
+</script>
+</html>

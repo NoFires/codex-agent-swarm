@@ -1,6 +1,6 @@
 # Local board CLI
 
-Python 3.9+ standard library only. There is no MCP server, network listener,
+Python 3.9+ standard library only. The board CLI has no network listener,
 background poller, or credential setup. SQLite transactions serialize concurrent
 writes and ownership claims. Use a local disk, not a network filesystem.
 
@@ -155,3 +155,14 @@ reason. Old completion evidence remains in history. Concurrent rebinds against
 the same expected handle allow one winner, with no ownership duplication.
 It does not spawn, stop, wake, or transfer files. Keep history. No automatic
 restart, quota fallback, scheduler, timer, or replay is implemented.
+
+## Local dashboard
+
+Only on explicit request, run `python dashboard.py --db "<absolute board path>"`
+as a temporary background process using [dashboard.py](../scripts/dashboard.py)
+beside the board CLI. Use the exact existing board. Open the complete printed
+loopback URL including its fragment in a visible built-in browser tab when
+available. Otherwise give the user the private local URL. Keep it out of
+board messages and shared artifacts. If background processes are unsupported,
+give the foreground command instead. The page refreshes recorded data only.
+The viewer exits after five minutes without successful snapshot reads.

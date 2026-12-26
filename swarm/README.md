@@ -49,8 +49,28 @@ Status inspection never spawns, resumes, messages, migrates, or changes a board.
 
 The plugin supplies skills and Python helpers. Codex's native tools execute
 agents and deliver messages. Board posts do not wake idle workers. There is no
-Swarm MCP server, dashboard, autonomous scheduler, background monitor, automatic
+Swarm MCP server, autonomous scheduler, background monitor, automatic
 worktree provisioning, or global agent configuration change.
+
+## Local dashboard
+
+> Use Swarm for this task and open the visual dashboard in the built-in browser.
+
+> Use Swarm Status to open the dashboard for this existing board.
+
+Or run from the plugin directory and open the printed URL in a browser:
+
+```sh
+python skills/swarm/scripts/dashboard.py --db "/absolute/path/to/board.sqlite"
+```
+
+The optional viewer binds only to IPv4 loopback on a random port. Keep the
+URL private. Anyone with local access and the URL can read the board, including
+ownership, evidence and the newest 25 messages. No external assets are loaded.
+The visible page reads a snapshot every three seconds. Recorded states can
+lag native activity. The viewer never dispatches agents or migrates a board.
+Stop with Ctrl+C or let it exit after five minutes without a successful read
+(including when the tab stays hidden). Relaunch for a fresh URL.
 
 ## Requirements and local installation
 
