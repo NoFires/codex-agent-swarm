@@ -64,7 +64,10 @@ Expand a team member to see evidence, filter the latest 25 messages by
 participant under Activity, or check recorded ownership under Files. The
 visible app refreshes every three seconds. The language button switches
 between English and Chinese. The board records claims and timestamps.
-Always check live native state and actual artifacts separately.
+An open board may have no running agents. Assigned means work was handed out.
+Workers submit final reports with `result --handoff HANDLE` to request review.
+Only the coordinator accepts evidence and closes the run after verification.
+Check live native state and actual artifacts separately.
 
 The coordinator links a new Desktop run by default unless you opt out.
 To associate an older board, ask Swarm to link that exact board in its original

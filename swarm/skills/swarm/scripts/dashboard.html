@@ -44,9 +44,9 @@ i { display:grid; place-items:center; flex:none; width:32px; height:32px; border
   background:var(--soft); font:600 14px system-ui }
 strong { font-size:12px; font-weight:550; color:var(--muted); max-width:40% }
 strong::before { content:'●'; font-size:9px; margin-right:5px }
-.running { color:var(--blue) }
+.assigned { color:var(--blue) }
 .complete { color:var(--green) }
-.blocked,.interrupted,.stale,#error { color:var(--amber) }
+.blocked,.interrupted,.needs_review,.stale,#error { color:var(--amber) }
 .info { padding:0 16px 16px }
 p { margin:6px 0; white-space:pre-wrap }
 code { display:block; margin:6px 0; font-size:12px }
@@ -75,7 +75,7 @@ const t = (en, cn) => zh ? cn : en;
 const labels = {
   author:'开发', reader:'分析', verifier:'验收', registered:'已注册', running:'进行中',
   waiting:'等待中', needs_review:'待审核', blocked:'受阻', complete:'已完成',
-  interrupted:'中断', unknown:'未知', active:'进行中', completed:'已结束', cancelled:'已取消',
+  interrupted:'中断', unknown:'未知', open:'未结案', assigned:'已派工', pending_close:'待结案', pending_review:'待最终验收', completed:'已结束', cancelled:'已取消',
   stale:'需复验', idle:'空闲', not_found:'未找到'
 };
 const label = key => zh && Object.hasOwn(labels, key) ? labels[key] : key.replaceAll('_', ' ');
@@ -90,6 +90,13 @@ function stamp(value) {
   return isNaN(date) ? value : date.toLocaleString();
 }
 function state(m) {
+  if (m.state === 'running') {
+    if (board.outcome === 'cancelled') return 'cancelled';
+    if (!m.native_observed_at || m.native_observed_at < m.updated_at) return 'assigned';
+    if (m.native_state === 'completed') return 'needs_review';
+    if (['idle', 'interrupted', 'not_found'].includes(m.native_state)) return m.native_state;
+    return 'assigned';
+  }
   return m.role === 'verifier' && m.state === 'complete' && !m.verification_current ? 'stale' : m.state;
 }
 let board, previous, current, pending, serial = 0, view = 'team';
@@ -121,7 +128,13 @@ function render() {
   el('ring').style.setProperty('--progress', (total ? done / total * 100 : 0) + '%');
   el('count').textContent = done + '/' + total;
   el('title').textContent = board.title;
-  el('summary').textContent = [label(board.outcome), t('Revision ', '修订 ') + (board.work_revision ?? '—'),
+  let outcome = board.outcome;
+  if (outcome === 'active') {
+    outcome = total > 0 && done === total
+      ? (board.members.some(m => m.verification_current) ? 'pending_close' : 'pending_review')
+      : 'open';
+  }
+  el('summary').textContent = [label(outcome), t('Revision ', '修订 ') + (board.work_revision ?? '—'),
     done + t(' complete', ' 人已完成')].join('  ·  ');
   const filter = el('filter');
   filter.hidden = view !== 'messages';
@@ -157,7 +170,8 @@ function render() {
     add(row, 'i', m.name[0].toUpperCase());
     const name = add(row, 'b', m.name);
     add(name, 'small', label(m.role));
-    add(row, 'strong', state(m) === 'stale' ? t('Review needed', '需复验') : label(m.state)).className = state(m);
+    const status = state(m);
+    add(row, 'strong', status === 'stale' ? t('Review needed', '需复验') : label(status)).className = status;
     const info = add(card, 'div', '');
     info.className = 'info';
     add(info, 'small', t('Updated ', '更新于 ') + stamp(m.updated_at));

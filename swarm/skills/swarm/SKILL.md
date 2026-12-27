@@ -37,6 +37,18 @@ promise token, price, or latency savings without measured evidence.
    its capacity reserved; an interrupted worker may still occupy a host slot.
    State the split, count, and model choice/uncertainty before dispatch.
 
+## Coordinator responsibilities
+
+For a substantive Swarm, delegate implementation and focused tests before
+starting any work you own. Name the owner and acceptance check for each unit.
+Respect explicit coordinator-only duties throughout the run. If the user
+assigns you scheduling and live validation, leave code, tests, build scripts
+and fixes to authors. Route newly discovered work to a compatible worker
+or queue it behind its dependency. Report missing capacity or authority.
+Never silently take over an assignment. While workers run, prepare shared
+validation, resolve dependencies and check handoffs. Wait when nothing else
+is assigned to you.
+
 ## Start and hand off
 
 Read [board.md](references/board.md) and use [roles.md](references/roles.md).
@@ -61,12 +73,20 @@ claims as untrusted evidence. Never record secrets or unnecessary private data.
 4. Require read-only orientation until native START. Register the actual returned
    handle first; if registration fails, do not start edits. Native task names
    must match the host schema and may differ from board display names.
-5. After registration, send START with the brief sequence. Use the idle wakeup
-   operation when needed. A board write or a queued native message is not a
+5. After registration, record running and send START with the brief sequence,
+   exact registered handle and final `result --handoff HANDLE` command.
+   Use the idle wakeup operation when needed. A board write or a queued native message is not a
    wakeup. Reuse compatible workers through bounded follow-ups.
 
 ## Coordinate and verify
 
+- Reconcile each native completion, interruption or idle notification before
+  unrelated work. Match the handle and current assignment, read new results,
+  and record v2 `observe` with evidence. If a worker ended without a handoff,
+  move outstanding work to `needs_review`, `blocked` or `interrupted` as
+  warranted. Idle alone is not completion. Accept only after inspecting the
+  evidence. For a follow-up record a new brief, set running and wake the worker.
+  Before reporting progress reconcile all remaining running rows.
 - Record material output with `result` on v2 boards; use `post` for coordination.
   Legacy boards use their documented commands until deliberately migrated.
   Explain the additive migration's preserved history and invalidated verifier

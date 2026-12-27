@@ -59,11 +59,18 @@ records material output with a `[result]` marker. An author, reader, or
 coordinator `result` advances `status.work_revision`; a verifier report does
 not. Record material changes through `result`, including source edits, revised
 findings, briefs, and changed decisions. Ordinary chatter does not invalidate
-verification. Neither command changes task state or delivers a native message.
+verification. Ordinary posts and results leave task state unchanged. Neither
+command delivers a native message.
+
+For the last report of a running assignment, append `--handoff HANDLE` to
+`result` using the exact handle supplied at START. This writes the result
+and moves the task to `needs_review` in the same transaction. A mismatched
+handle or non-running task rejects the entire report. Use plain `result` for
+intermediate findings. A handoff never approves work or proves native exit.
 
 States are `registered`, `running`, `waiting`, `needs_review`, `blocked`,
-`complete`, `interrupted`, and `unknown`. Only the coordinator should update
-these recorded task states, based on real agent results. Changing state clears
+`complete`, `interrupted`, and `unknown`. Apart from the handoff above, only the coordinator
+should update these recorded task states, based on real agent results. Changing state clears
 old evidence unless new evidence is supplied. `complete` requires nonblank
 evidence. For authors/readers, changed state or evidence advances the work
 revision; repeating identical state and evidence does not. Registration and
