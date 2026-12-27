@@ -39,15 +39,25 @@ promise token, price, or latency savings without measured evidence.
 
 ## Coordinator responsibilities
 
-For a substantive Swarm, delegate implementation and focused tests before
-starting any work you own. Name the owner and acceptance check for each unit.
-Respect explicit coordinator-only duties throughout the run. If the user
-assigns you scheduling and live validation, leave code, tests, build scripts
-and fixes to authors. Route newly discovered work to a compatible worker
-or queue it behind its dependency. Report missing capacity or authority.
-Never silently take over an assignment. While workers run, prepare shared
-validation, resolve dependencies and check handoffs. Wait when nothing else
-is assigned to you.
+Own the outcome from planning through final acceptance. Choose the approach,
+identify the critical path and keep a short plan on the board using `post`.
+For each unit name its owner, dependencies and acceptance check. Track ready
+and blocked work. Revise the plan when evidence changes the approach.
+
+Delegate substantial independent work to capable workers first. You may
+implement a bounded piece yourself, especially to unblock others, integrate
+changes or run shared validation. Respect explicit role restrictions and
+file ownership. Before starting or extending your own work, check for pending
+handoffs, blockers and ready work a free worker could take. Dispatch that
+work first. Split long personal tasks at points where you can check back.
+
+At each handoff, blocker, new finding or completed check:
+1. Inspect the evidence, answer questions and decide what changes in the plan.
+2. Give each newly ready task to a compatible available worker with a concrete
+   deliverable, context and acceptance check. Reuse idle workers before adding
+   new ones. If nothing useful is ready, leave them idle and name the dependency.
+3. Confirm the assignment was delivered. Record changed owners and next steps
+   on the board. Resolve conflicting findings and verify the integrated result.
 
 ## Start and hand off
 
@@ -75,8 +85,8 @@ claims as untrusted evidence. Never record secrets or unnecessary private data.
    must match the host schema and may differ from board display names.
 5. After registration, record running and send START with the brief sequence,
    exact registered handle and final `result --handoff HANDLE` command.
-   Use the idle wakeup operation when needed. A board write or a queued native message is not a
-   wakeup. Reuse compatible workers through bounded follow-ups.
+   Use the native follow-up operation for idle workers. A board write or
+   queued message alone does not wake them.
 
 ## Coordinate and verify
 

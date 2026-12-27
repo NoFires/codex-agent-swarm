@@ -19,7 +19,9 @@ reference relevant files/board sequences instead of copying full histories.
 > with `result --handoff <registered handle>` for final delivery on a v2 board (legacy commands only if explicitly using v1),
 > then notify the recipient natively with the sequence; relay via coordinator
 > if needed. Include result, evidence, unknowns, and one next action. Stop after
-> this assignment. No nested agents, model switches, publishing, spending, or
+> this assignment. Report blockers and newly discovered independent work to
+> the coordinator promptly, including the decision or input needed. Stay within
+> scope until reassigned. No nested agents, model switches, publishing, spending, or
 > unrelated actions. Do not mark your own state complete.
 
 ## Author
