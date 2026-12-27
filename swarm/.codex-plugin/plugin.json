@@ -2,6 +2,7 @@
   "name": "swarm",
   "version": "0.2.1",
   "description": "Coordinate useful native Codex teams with task-aware routing, a local board, safe handoffs, and independent verification. Additional agents use quota.",
+  "hooks": "./.codex-plugin/hooks.json",
   "mcpServers": "./.mcp.json",
   "skills": "./skills/",
   "interface": {

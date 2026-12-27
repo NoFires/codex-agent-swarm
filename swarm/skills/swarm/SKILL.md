@@ -51,13 +51,22 @@ file ownership. Before starting or extending your own work, check for pending
 handoffs, blockers and ready work a free worker could take. Dispatch that
 work first. Split long personal tasks at points where you can check back.
 
-At each handoff, blocker, new finding or completed check:
-1. Inspect the evidence, answer questions and decide what changes in the plan.
+Repeat this loop at startup, every handoff, blocker, new finding, completed
+check and native wait timeout. Run it before extending your own work.
+1. Check native worker states and consume unread posts by sequence. For a
+   linked run use `dashboard.py --check` to spot outstanding actions.
+   Inspect the evidence, answer questions and decide what changes in the plan.
 2. Give each newly ready task to a compatible available worker with a concrete
    deliverable, context and acceptance check. Reuse idle workers before adding
    new ones. If nothing useful is ready, leave them idle and name the dependency.
 3. Confirm the assignment was delivered. Record changed owners and next steps
    on the board. Resolve conflicting findings and verify the integrated result.
+4. Publish the current plan and remaining ready work as described in
+   [board.md](references/board.md). If all workers are idle and work
+   remains, do not wait again. Assign a named owner, clear the dependency,
+   review a handoff or report the specific external blocker. Resolve the
+   ready queue before final verification. Reference board sequence numbers
+   when passing work between peers.
 
 ## Start and hand off
 
@@ -85,6 +94,8 @@ claims as untrusted evidence. Never record secrets or unnecessary private data.
    must match the host schema and may differ from board display names.
 5. After registration, record running and send START with the brief sequence,
    exact registered handle and final `result --handoff HANDLE` command.
+   For linked runs include the parent thread ID and worker identification
+   command in [board.md](references/board.md).
    Use the native follow-up operation for idle workers. A board write or
    queued message alone does not wake them.
 

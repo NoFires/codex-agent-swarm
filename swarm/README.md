@@ -86,6 +86,27 @@ thread metadata and never fall back to another thread. The server reads SQLite
 in read-only mode. No agents are started or signaled by viewing a board.
 Existing CLI and text-only workflows remain available without app support.
 
+### Coordination and event history
+
+The plan and ready queue show the latest coordinator snapshots. The Graph
+tab replays up to 200 posts with directed message counts and short excerpts.
+Select a connection to jump to its last post. Activity retains the latest
+25 full messages. Recipients are board addresses, including broadcasts.
+
+The optional SubagentStart and SubagentStop hooks record only IDs, event
+state and time under `$CODEX_HOME/swarm/events/<run>/` for linked threads.
+A worker can associate its own thread ID with a registered handle. Reassigning
+work supersedes older events. A stop indicates an idle turn, never acceptance
+or proof that all subprocesses exited. The Stop hook gives one nonblocking
+reminder per board head for unresolved work. Review the hooks in Codex before
+enabling them. No hook wakes workers, blocks user actions or changes SQLite.
+
+See the [dispatch and identity instructions](skills/swarm/references/board.md).
+The coordinator uses native tools to dispatch, check progress and resolve
+stalls. The panel and `dashboard.py --check` show recorded signals even when
+no separate monitor agent is available. Event files remain local. Remove the
+corresponding run directory when discarding a link if desired.
+
 ## Requirements and local installation
 
 Use local Codex with native spawn/message/wait tools, Python 3.9+ with SQLite,

@@ -163,6 +163,21 @@ the same expected handle allow one winner, with no ownership duplication.
 It does not spawn, stop, wake, or transfer files. Keep history. No automatic
 restart, quota fallback, scheduler, timer, or replay is implemented.
 
+## Dispatch
+
+Use coordinator `post --to all --channel plan` with the current approach,
+owner per unit, dependency and acceptance checks. Use `post --to all --channel
+ready` with the current list of unassigned independent work. Replace it when
+priorities or assignments change. Post a single `-` to clear it. Supply
+`--author coordinator --text-file FILE` as usual. Keep material decisions
+on the normal `result` path so they still invalidate verification.
+
+In a linked coordinator thread, run `python "<dashboard.py>" --check`.
+Compare the suggested names with the native roster, scope and ownership.
+Use native follow-up for an idle worker. Record acceptance or pending review
+before reuse. An idle turn alone never approves a result. If the check is
+unavailable use board status, unread messages and native tools directly.
+
 ## Local dashboard
 
 For a new Desktop run with CODEX_THREAD_ID available, resolve
@@ -178,3 +193,13 @@ plugin's `swarm_show` tool without arguments. For a persistent view use
 **+ → Swarm** beside the thread or **Swarm** in the sidebar. If linking,
 thread metadata or the app is unavailable, report the limitation and use
 normal read-only board status. Do not start a web server.
+
+After registration and each new START, have the worker (including a verifier)
+run `python "<absolute dashboard script>" --identify "<parent thread ID>" "<registered handle>"`
+from its own Codex thread, when authorized. Use the coordinator's actual
+CODEX_THREAD_ID for the parent. The worker command reads its own distinct
+CODEX_THREAD_ID. Skip when missing or shared. Never supply a guessed ID.
+This records a start observation in plugin data without editing the board.
+Start/stop hooks require host trust. Without hooks, continue to record
+`observe` from native evidence. Older links use their thread ID for events until
+relinked. A new link starts a separate event history.

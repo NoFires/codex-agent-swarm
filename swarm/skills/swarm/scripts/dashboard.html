@@ -44,13 +44,30 @@ i { display:grid; place-items:center; flex:none; width:32px; height:32px; border
   background:var(--soft); font:600 14px system-ui }
 strong { font-size:12px; font-weight:550; color:var(--muted); max-width:40% }
 strong::before { content:'●'; font-size:9px; margin-right:5px }
-.assigned { color:var(--blue) }
+.assigned,.started { color:var(--blue) }
 .complete { color:var(--green) }
 .blocked,.interrupted,.needs_review,.stale,#error { color:var(--amber) }
 .info { padding:0 16px 16px }
 p { margin:6px 0; white-space:pre-wrap }
 code { display:block; margin:6px 0; font-size:12px }
 article time { margin-left:auto }
+#attention:not(:empty), #plan[open] { background:var(--surface); padding:10px 14px; border-radius:12px; margin-bottom:10px }
+#attention:not(:empty) { border-left:3px solid var(--amber); font-size:13px }
+#attention b { color:var(--amber) }
+#plan summary { padding:6px 0; font-weight:600 }
+#plan p { max-height:12em; overflow:auto }
+nav button { padding:6px 3px; font-size:13px }
+#replay:not([hidden]) { display:flex; align-items:center; margin:0 0 8px; gap:4px }
+#replay button { padding:6px }
+#replay input { flex:1; min-width:40px; accent-color:var(--green) }
+#list svg { display:block; max-height:340px; width:100% }
+#list svg text { fill:var(--ink); font-size:12px; font-weight:600 }
+#list svg circle { fill:var(--surface); stroke:var(--line) }
+#list svg .highlight { stroke:var(--green); stroke-width:2 }
+#list svg path { fill:none; stroke:var(--muted); opacity:.4 }
+#list svg path.latest { stroke:var(--green); opacity:1 }
+#list article button { text-align:left; padding:4px 0 }
+#list article button:hover { color:var(--green) }
 </style>
 <header>
 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
@@ -64,7 +81,12 @@ article time { margin-left:auto }
 <div id="ring"><div id="count">—</div></div>
 <div><h1 id="title">Swarm</h1><small id="summary"></small></div>
 </div>
-<nav><button id="team"></button><button id="messages"></button><button id="files"></button></nav>
+<div id="attention" role="status"></div>
+<details id="plan" hidden><summary></summary><p></p></details>
+<nav><button id="team"></button><button id="graph"></button><button id="messages"></button><button id="files"></button></nav>
+<div id="replay" hidden>
+<button id="play"></button><input type="range" min="0" id="cursor"><button id="latest"></button>
+</div>
 <select id="filter" hidden></select>
 <div id="list"></div>
 <footer id="notice"></footer>
@@ -76,6 +98,7 @@ const labels = {
   author:'开发', reader:'分析', verifier:'验收', registered:'已注册', running:'进行中',
   waiting:'等待中', needs_review:'待审核', blocked:'受阻', complete:'已完成',
   interrupted:'中断', unknown:'未知', open:'未结案', assigned:'已派工', pending_close:'待结案', pending_review:'待最终验收', completed:'已结束', cancelled:'已取消',
+  started:'已启动', ready:'待分派 · 可复用候选', dispatch:'待派工', reconcile:'核对交付', review:'审核结果', unblock:'排除阻塞', verify:'安排复验', finish:'确认结案',
   stale:'需复验', idle:'空闲', not_found:'未找到'
 };
 const label = key => zh && Object.hasOwn(labels, key) ? labels[key] : key.replaceAll('_', ' ');
@@ -93,6 +116,7 @@ function state(m) {
   if (m.state === 'running') {
     if (board.outcome === 'cancelled') return 'cancelled';
     if (!m.native_observed_at || m.native_observed_at < m.updated_at) return 'assigned';
+    if (m.native_state === 'running') return 'started';
     if (m.native_state === 'completed') return 'needs_review';
     if (['idle', 'interrupted', 'not_found'].includes(m.native_state)) return m.native_state;
     return 'assigned';
@@ -101,15 +125,111 @@ function state(m) {
 }
 let board, previous, current, pending, serial = 0, view = 'team';
 const expanded = new Set();
+let position = null, timer;
+function pause() {
+  clearInterval(timer);
+  timer = null;
+  el('play').textContent = t('Play', '播放');
+}
+function drawGraph() {
+  const list = el('list');
+  const history = board.timeline;
+  const last = history.at(-1);
+  if (!last) return;
+  const index = position == null ? history.length - 1 : history.findIndex(m => m.seq >= position);
+  el('cursor').max = history.length - 1;
+  el('cursor').value = Math.min(index, history.length - 1);
+  const rows = history.slice(0, Number(el('cursor').value) + 1);
+  const post = rows.at(-1);
+  list.replaceChildren();
+  const names = [...new Set(['coordinator', ...rows.flatMap(m => [m.author, m.recipient])])];
+  const edges = new Map();
+  for (const m of rows) {
+    const key = m.author + ' → ' + m.recipient;
+    const count = (edges.get(key)?.count || 0) + 1;
+    edges.set(key, {from:m.author, to:m.recipient, count, seq:m.seq});
+  }
+  function svg(parent, tag, attrs) {
+    const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [key,value] of Object.entries(attrs)) node.setAttribute(key,value);
+    parent.append(node);
+    return node;
+  }
+  const canvas = svg(list, 'svg', {viewBox:'0 0 360 286', 'aria-hidden':'true'});
+  const points = new Map();
+  names.forEach((name,i) => {
+    const angle = (i-1)*2*Math.PI/(names.length-1) - Math.PI/2;
+    points.set(name, i ? [180+123*Math.cos(angle),136+99*Math.sin(angle)] : [180,136]);
+  });
+  for (const edge of edges.values()) {
+    const [x,y] = points.get(edge.from), [u,v] = points.get(edge.to);
+    if (edge.from === edge.to) continue;
+    const angle = Math.atan2(v-y,u-x);
+    const endX = u-20*Math.cos(angle), endY = v-20*Math.sin(angle);
+    const group = svg(canvas,'g',{transform:'translate('+endX+' '+endY+') rotate('+angle*180/Math.PI+')'});
+    svg(group,'path',{d:'M'+(20-Math.hypot(v-y,u-x))+' 0 H0 M-6 -4 L0 0 L-6 4',
+      'stroke-width':Math.min(4,1+Math.log2(edge.count)),class:edge.seq===post.seq?'latest':''});
+  }
+  for (const [name,[x,y]] of points) {
+    svg(canvas,'circle',{cx:x,cy:y,r:16,class:[post.author,post.recipient].includes(name)?'highlight':''});
+    svg(canvas,'text',{x,y:y+4,'text-anchor':'middle'}).textContent = name[0].toUpperCase();
+    svg(canvas,'text',{x,y:y+31,'text-anchor':'middle'}).textContent =
+      name==='coordinator'?t('Lead','主协调'):name==='all'?t('All','全员'):name.slice(0,12);
+  }
+  const item = add(list, 'article', '');
+  add(item,'small','#'+post.seq+' · '+stamp(post.at)+' · '+t('Last 200 posts','最近 200 条'));
+  add(item,'div',post.author+' → '+post.recipient);
+  add(item,'p',post.text);
+  const stats = add(list,'article','');
+  for (const [key,edge] of [...edges].sort((a,b)=>b[1].seq-a[1].seq)) {
+    const button = add(stats,'button',key+'  × '+edge.count+'  ·  #'+edge.seq);
+    button.onclick = () => { pause(); position=edge.seq; drawGraph(); };
+    add(stats,'br','');
+  }
+}
+el('cursor').oninput = () => {
+  pause();
+  position = board.timeline[Number(el('cursor').value)].seq;
+  drawGraph();
+};
+el('latest').onclick = () => { pause(); position=null; drawGraph(); };
+el('play').onclick = () => {
+  if (timer) return pause();
+  if (position == null || position >= board.head) position=board.timeline[0].seq;
+  el('play').textContent = t('Pause','暂停');
+  drawGraph();
+  timer = setInterval(() => {
+    const next = board.timeline.find(m => m.seq > position);
+    if (!next) return el('latest').click();
+    position = next.seq;
+    drawGraph();
+  }, 1100);
+};
 function render() {
   document.documentElement.lang = zh ? 'zh' : 'en';
   el('language').textContent = t('中文', 'EN');
   el('refresh').ariaLabel = el('refresh').title = t('Refresh', '刷新');
+  el('graph').textContent = t('Graph','协作图');
+  el('cursor').ariaLabel = t('Replay posts','回放消息');
+  el('latest').textContent = t('Latest','最新');
+  if (view !== 'graph' || !board) pause();
+  el('play').textContent = timer ? t('Pause','暂停') : t('Play','播放');
+  el('replay').hidden = view !== 'graph' || !board?.timeline?.length;
+  el('attention').replaceChildren();
+  el('plan').hidden = !board?.plan;
+  el('plan').querySelector('summary').textContent = t('Current plan','当前计划');
+  el('plan').querySelector('p').textContent = board?.plan || '';
+  if (board?.ready && board.outcome === 'active') add(el('attention'),'p',board.ready);
+  for (const [action,names] of Object.entries(board?.attention || {})) {
+    const title = action === 'no_active' ? t('No active assignments · check dependencies', '暂无执行中的派工，请检查依赖')
+      : action === 'verify' && !names.length ? t('Assign verifier','安排独立验收') : label(action);
+    add(el('attention'), action === 'no_active' ? 'b' : 'div', title + (names.length ? ' · '+names.join(', ') : ''));
+  }
   el('team').textContent = t('Team', '成员');
   el('messages').textContent = t('Activity', '动态');
   el('files').textContent = t('Files', '文件');
-  el('notice').textContent = t('Board records only · Updates every 3s while visible',
-    '仅显示看板记录 · 页面可见时每 3 秒刷新');
+  el('notice').textContent = t('Recorded events · Refresh every 3s while visible',
+    '最近观测记录 · 页面可见时每 3 秒刷新');
   for (const button of document.querySelectorAll('nav button'))
     button.setAttribute('aria-pressed', button.id === view);
   el('boards').ariaLabel = t('Linked boards', '已关联看板');
@@ -130,7 +250,7 @@ function render() {
   el('title').textContent = board.title;
   let outcome = board.outcome;
   if (outcome === 'active') {
-    outcome = total > 0 && done === total
+    outcome = !board.ready && total > 0 && done === total
       ? (board.members.some(m => m.verification_current) ? 'pending_close' : 'pending_review')
       : 'open';
   }
@@ -141,6 +261,7 @@ function render() {
   const list = el('list');
   const focused = document.activeElement.closest('summary')?.dataset.name;
   list.replaceChildren();
+  if (view === 'graph' && board.timeline?.length) return drawGraph();
   if (view === 'messages') {
     const selected = filter.value;
     filter.ariaLabel = t('Filter by agent', '按成员筛选');
@@ -198,7 +319,9 @@ function update(data) {
   el('error').textContent = '';
   const raw = JSON.stringify(data);
   if (raw === previous) return;
-  if (data.key !== current?.key) {
+  if (data.key !== current?.key || data.board?.run !== current?.board?.run || !data.board) {
+    pause();
+    position = null;
     expanded.clear();
     el('filter').value = '';
   }
